@@ -88,6 +88,35 @@ TVG_ID_ALIASES = {
     "investigationdiscovery.fr": ["ID.fr", "InvestigationDiscovery.fr"],
 }
 
+# Numérotation TNT officielle (clé = nom alphanumérique sans accents) pour placer les chaînes nationales en tête de guide
+TNT_CHANNELS = {
+    "tf1": 1,
+    "france2": 2,
+    "france3": 3,
+    "france4": 4,
+    "france5": 5,
+    "m6": 6,
+    "arte": 7,
+    "lcp": 8,
+    "lachaineparlementaire": 8,
+    "w9": 9,
+    "tmc": 10,
+    "tfx": 11,
+    "gulli": 12,
+    "bfmtv": 13,
+    "cnews": 14,
+    "lci": 15,
+    "franceinfo": 16,
+    "cstar": 17,
+    "publicsenat": 18,
+    "tf1seriesfilms": 20,
+    "lequipe": 21,
+    "6ter": 22,
+    "rmcstory": 23,
+    "rmcdecouverte": 24,
+    "cherie25": 25,
+}
+
 
 def download(url: str, timeout: int = 120) -> bytes:
     print(f"Téléchargement : {url}")
@@ -183,7 +212,7 @@ def attr(extinf: str, key: str) -> str:
 def set_attr(extinf: str, key: str, value: str) -> str:
     if re.search(rf'{key}="[^"]*"', extinf):
         return re.sub(rf'{key}="[^"]*"', f'{key}="{value}"', extinf, count=1)
-    head, tail = extinf.split(",", 1)
+    head, tail = extinf.rsplit(",", 1)
     return f'{head} {key}="{value}",{tail}'
 
 
@@ -222,13 +251,29 @@ def normalize_group_title(group: str, name: str) -> str:
     return "Autres"
 
 
-def probe_stream_resolution(url: str) -> tuple[bool, bool, int]:
+def build_probe_headers(extinf: str, opts: list[str]) -> dict[str, str]:
+    headers = dict(UA)
+    ua = attr(extinf, "http-user-agent")
+    ref = attr(extinf, "http-referrer")
+    for o in opts:
+        if o.lower().startswith("#extvlcopt:http-user-agent="):
+            ua = ua or o.split("=", 1)[1].strip()
+        elif o.lower().startswith("#extvlcopt:http-referrer="):
+            ref = ref or o.split("=", 1)[1].strip()
+    if ua:
+        headers["User-Agent"] = ua
+    if ref:
+        headers["Referer"] = ref
+    return headers
+
+
+def probe_stream_resolution(url: str, headers: dict[str, str] | None = None) -> tuple[bool, bool, int]:
     """
     Sonde un flux (notamment .m3u8) pour savoir s'il répond, s'il est mort (404/410/DNS) et sa hauteur max.
     Retourne (is_alive, is_dead, max_height).
     """
     try:
-        req = urllib.request.Request(url, headers=UA)
+        req = urllib.request.Request(url, headers=headers or UA)
         with urllib.request.urlopen(req, timeout=PROBE_TIMEOUT) as r:
             if r.status >= 400:
                 return False, (r.status in (404, 410)), 0
@@ -284,7 +329,10 @@ def collect_and_dedup_m3u():
 
     print(f"Sonde de {len(raw_items)} flux ({PROBE_WORKERS} threads)...")
     with ThreadPoolExecutor(max_workers=PROBE_WORKERS) as ex:
-        fut_map = {ex.submit(probe_stream_resolution, item["url"]): item for item in raw_items}
+        fut_map = {
+            ex.submit(probe_stream_resolution, item["url"], build_probe_headers(item["extinf"], item["opts"])): item
+            for item in raw_items
+        }
         for fut in as_completed(fut_map):
             item = fut_map[fut]
             alive, dead, ph = fut.result()
@@ -344,6 +392,13 @@ def collect_and_dedup_m3u():
         clean_grp = normalize_group_title(attr(winner["extinf"], "group-title"), winner["clean_name"])
         winner["extinf"] = set_attr(winner["extinf"], "group-title", clean_grp)
 
+        # Numéro TNT officiel si applicable + repli HD pour les chaînes TNT nationales
+        tnt_key = re.sub(r"[^a-z0-9]+", "", strip_accents(winner["clean_name"]).lower())
+        chno = TNT_CHANNELS.get(tnt_key)
+        if chno:
+            winner["extinf"] = set_attr(winner["extinf"], "tvg-chno", str(chno))
+        winner["chno"] = chno
+
         # Détermine HD / SD final
         best_h = winner["probe_h"] or winner["hint_h"]
         if best_h >= 720:
@@ -352,6 +407,8 @@ def collect_and_dedup_m3u():
             q_label = "SD"
         elif winner["hint_q"]:
             q_label = winner["hint_q"]
+        elif chno:
+            q_label = "HD"
         else:
             q_label = None
 
@@ -370,8 +427,8 @@ def collect_and_dedup_m3u():
 
         kept.append(winner)
 
-    # Tri alphabétique propre par nom de chaîne
-    kept.sort(key=lambda x: strip_accents(x["clean_name"]).lower())
+    # Chaînes TNT en tête (par numéro officiel), puis tri alphabétique propre
+    kept.sort(key=lambda x: (0, x["chno"], "") if x["chno"] else (1, 9999, strip_accents(x["clean_name"]).lower()))
     return kept, removed
 
 
