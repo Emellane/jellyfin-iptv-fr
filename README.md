@@ -14,6 +14,12 @@
 
 ---
 
+## Overview
+
+**jellyfin-iptv-fr** aggregates public French-speaking IPTV playlists (France, Belgium, Switzerland) and XMLTV EPG guides into a single, clean, deduplicated playlist (`merged.m3u`) and compressed TV guide (`merged.xml.gz`) ready to plug directly into **Jellyfin Live TV**. Written in pure Python 3.8+ with **zero external dependencies**.
+
+---
+
 ## Jellyfin Setup URLs
 
 In **Jellyfin Dashboard → Live TV**, add:
@@ -31,24 +37,50 @@ In **Jellyfin Dashboard → Live TV**, add:
 
 ## Key Features (`fusion_iptv.py`)
 
-- **Multi-Source Aggregation** — Merges public French, Belgian, and Swiss M3U sources (`Free-TV`, `iptv-org`, `Pluto FR`, etc.).
-- **Smart Stream Deduplication** — Tests streams concurrently and keeps the working feed with the highest resolution.
-- **Automatic `[HD]` / `[SD]` Tagging** — Detects stream resolution from HLS (`.m3u8`) manifests and metadata.
-- **XMLTV EPG Matching** — Associates each channel with the most complete XMLTV guide via `tvg-id`, aliases, and normalized names.
-- **Zero External Dependencies** — Pure Python 3.8+ standard library (`ThreadPoolExecutor`, `urllib`, `xml.etree.ElementTree`, `gzip`).
+- **Multi-Source Aggregation** — Merges public French, Belgian, and Swiss M3U playlists (`Free-TV`, `iptv-org`, `Pluto FR`, `apsattv`, etc.).
+- **Smart Stream Deduplication** — Checks streams concurrently via `ThreadPoolExecutor` and retains the working feed with the highest resolution.
+- **Automatic `[HD]` / `[SD]` Detection** — Inspects HLS (`.m3u8`) manifests and metadata to tag stream quality automatically.
+- **XMLTV EPG Matching** — Matches each channel to the richest available XMLTV guide using `tvg-id`, aliases, and normalized channel names.
+- **Zero External Dependencies** — Uses only the Python 3.8+ standard library (`concurrent.futures`, `urllib.request`, `xml.etree.ElementTree`, `gzip`, `unicodedata`).
+- **Automated Daily Updates** — Runs automatically every day at `04:00 UTC` via `.github/workflows/update.yml`.
 
 ---
 
-## Output Files & Local Usage
+## Project Structure & Output
 
-| File | Purpose |
-| :--- | :--- |
-| `sortie/merged.m3u` | Cleaned & deduplicated M3U playlist |
-| `sortie/merged.xml.gz` | Compressed XMLTV TV guide |
-| `sortie/doublons_supprimes.txt` | Log of removed duplicate channels |
-
-Run locally without installing any packages:
-
-```bash
-python3 fusion_iptv.py
+```text
+├── .github/workflows/update.yml  # Daily cron job (04:00 UTC)
+├── fusion_iptv.py                # Main M3U + XMLTV merger & quality checker
+└── sortie/
+    ├── merged.m3u                # Cleaned & deduplicated M3U playlist
+    ├── merged.xml.gz             # Compressed XMLTV TV guide
+    └── doublons_supprimes.txt    # Log of removed duplicate streams
 ```
+
+---
+
+## Quick Start (Local Run)
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/Emellane/jellyfin-iptv-fr.git
+   cd jellyfin-iptv-fr
+   ```
+2. **Run the merger** (Python 3.8+, no `pip install` required)
+   ```bash
+   python3 fusion_iptv.py
+   ```
+3. Generated files will appear in `./sortie/`.
+
+---
+
+## Contributing
+
+Contributions, new public French M3U/XMLTV sources, and bug reports are welcome!
+See [CONTRIBUTING.md](CONTRIBUTING.md) and check the [good first issues](https://github.com/Emellane/jellyfin-iptv-fr/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) to get started.
+
+---
+
+## License
+
+Distributed under the **MIT License**. See [LICENSE](LICENSE) for details.
