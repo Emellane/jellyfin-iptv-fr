@@ -7,6 +7,7 @@
 [![Python](https://img.shields.io/badge/Python-3.8%2B%20Stdlib-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![GitHub Actions](https://img.shields.io/badge/Auto%20Update-Daily%2004:00%20UTC-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/Emellane/jellyfin-iptv-fr/actions)
 [![Jellyfin](https://img.shields.io/badge/Jellyfin-Live%20TV%20Ready-00A4DC?style=for-the-badge&logo=jellyfin&logoColor=white)](https://jellyfin.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/Emellane/jellyfin-iptv-fr?style=for-the-badge&color=1e293b)](https://github.com/Emellane/jellyfin-iptv-fr/stargazers)
 
 </div>
